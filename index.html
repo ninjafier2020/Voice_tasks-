@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f8b8d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>مساعد الأهداف والمهام الذكي</title>
+<style>
+/* ===== المتغيرات: الوضع الفاتح والليلي ===== */
+:root{
+  --bg:#eef3f8; --surface:#ffffff; --ink:#14202e; --muted:#5d6f82; --line:#d9e2ec;
+  --accent:#0f8b8d; --accent-ink:#ffffff; --warn:#e2541f; --ok:#2f9e5b; --soft:#e3f1f1;
+  --shadow:0 6px 22px rgba(20,32,46,.08);
+}
+:root[data-theme="dark"]{
+  --bg:#0d1520; --surface:#16222f; --ink:#e8eff6; --muted:#8fa3b8; --line:#243445;
+  --accent:#3cc9c9; --accent-ink:#06222a; --warn:#ff7a4d; --ok:#4cc784; --soft:#12303a;
+  --shadow:0 6px 22px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{
+  font-family:Tajawal,"Segoe UI",Tahoma,"Noto Naskh Arabic",system-ui,sans-serif;
+  background:var(--bg);color:var(--ink);line-height:1.6;min-height:100vh;
+  padding:max(14px,env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));
+}
+.app{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+button{font:inherit;cursor:pointer;border:0;color:inherit;background:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:1.35rem;font-weight:800;letter-spacing:-.2px}
+.icon-btn{width:42px;height:42px;border-radius:12px;background:var(--surface);box-shadow:var(--shadow);font-size:1.2rem}
+
+/* ===== بطاقة المهمة التالية (العنصر المميز) ===== */
+.next{background:var(--accent);color:var(--accent-ink);border-radius:20px;padding:18px 20px;box-shadow:var(--shadow)}
+.next small{opacity:.85;font-size:.85rem}
+.next .t{font-size:1.15rem;font-weight:700;margin:2px 0 6px;overflow-wrap:anywhere}
+.next .c{font-size:2.3rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;direction:ltr;text-align:right}
+
+/* ===== نموذج الإدخال ===== */
+.card{background:var(--surface);border-radius:18px;padding:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;align-items:stretch}
+input[type=text],input[type=datetime-local]{
+  flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--bg);
+  border:1.5px solid var(--line);border-radius:12px;padding:12px 14px
+}
+input:focus{border-color:var(--accent);outline:none}
+.mic{width:50px;border-radius:12px;background:var(--soft);font-size:1.3rem;flex:none}
+.mic.rec{background:var(--warn);animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.07)}}
+.preview{font-size:.9rem;color:var(--muted);min-height:1.4em}
+.preview b{color:var(--accent)}
+.auto{display:flex;align-items:center;gap:8px;font-size:.9rem;color:var(--muted);cursor:pointer}
+.auto input{width:18px;height:18px;accent-color:var(--accent)}
+.btn{padding:12px 16px;border-radius:12px;font-weight:700}
+.btn.primary{background:var(--accent);color:var(--accent-ink);flex:1}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+.btn.danger{background:var(--warn);color:#fff}
+.notice{display:none;background:var(--soft);border-radius:12px;padding:10px 12px;font-size:.9rem;align-items:center;justify-content:space-between;gap:8px}
+.notice.show{display:flex}
+
+/* ===== التبويبات والقائمة ===== */
+.tabs{display:flex;background:var(--surface);border-radius:14px;padding:4px;box-shadow:var(--shadow)}
+.tabs button{flex:1;padding:10px;border-radius:10px;font-weight:700;color:var(--muted)}
+.tabs button.on{background:var(--accent);color:var(--accent-ink)}
+ul{list-style:none;display:flex;flex-direction:column;gap:10px}
+.task{background:var(--surface);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow);
+  display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;border-inline-start:5px solid var(--accent)}
+.task.done{border-inline-start-color:var(--ok);opacity:.8}
+.task .name{font-weight:700;overflow-wrap:anywhere}
+.task.done .name{text-decoration:line-through}
+.task small{color:var(--muted)}
+.cd{font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;font-size:.95rem;text-align:left}
+.acts{grid-column:1/-1;display:flex;gap:8px}
+.acts button{flex:1;padding:8px;border-radius:10px;background:var(--bg);font-size:.9rem}
+.empty{text-align:center;color:var(--muted);padding:26px 10px}
+
+/* ===== شاشة المنبه ===== */
+.ring{position:fixed;inset:0;background:rgba(6,12,20,.88);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+.ring.show{display:flex}
+.ring .box{background:var(--surface);border-radius:24px;padding:28px 22px;width:100%;max-width:380px;text-align:center;display:flex;flex-direction:column;gap:14px}
+.ring .bell{font-size:3.4rem;animation:shake .5s infinite}
+@keyframes shake{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+.ring h2{font-size:1.4rem;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){.mic.rec,.ring .bell{animation:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>⏰ مساعد المهام الذكي</h1>
+    <button class="icon-btn" id="themeBtn" aria-label="تبديل الوضع الليلي">🌙</button>
+  </header>
+
+  <div class="notice" id="notifNotice">
+    <span>فعّل الإشعارات ليصلك التنبيه حتى لو كان المتصفح في الخلفية.</span>
+    <button class="btn primary" id="notifBtn" style="flex:none;padding:8px 12px">تفعيل</button>
+  </div>
+
+  <section class="next" id="nextCard" hidden>
+    <small>المهمة التالية</small>
+    <div class="t" id="nextTitle"></div>
+    <div class="c" id="nextCd"></div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <input type="text" id="txt" placeholder="مثال: هروح البنك بكرة الساعة 10 الصبح" autocomplete="off" enterkeyhint="done">
+      <button class="mic" id="micBtn" aria-label="إدخال صوتي">🎤</button>
+    </div>
+    <div class="preview" id="preview">اكتب مهمتك بالعامية أو تكلم، وسأفهم التاريخ والوقت.</div>
+    <label class="auto"><input type="checkbox" id="autoAdd"> إضافة المهمة تلقائياً بعد الأمر الصوتي</label>
+    <div class="row">
+      <input type="datetime-local" id="dt" aria-label="التاريخ والوقت">
+    </div>
+    <div class="row">
+      <button class="btn primary" id="addBtn">إضافة المهمة</button>
+      <button class="btn ghost" id="cancelEdit" hidden>إلغاء</button>
+      <button class="btn ghost" id="testBtn">🔔 تجربة المنبه</button>
+    </div>
+  </section>
+
+  <nav class="tabs">
+    <button id="tabUp" class="on">مهام قادمة <span id="cUp"></span></button>
+    <button id="tabDone">مهام منتهية <span id="cDone"></span></button>
+  </nav>
+  <ul id="list"></ul>
+</div>
+
+<!-- شاشة المنبه -->
+<div class="ring" id="ring" role="alertdialog" aria-live="assertive">
+  <div class="box">
+    <div class="bell">⏰</div>
+    <h2 id="ringTitle"></h2>
+    <div class="row">
+      <button class="btn danger" id="stopBtn" style="flex:1">إيقاف المنبه</button>
+      <button class="btn ghost" id="snoozeBtn" style="flex:1">غفوة 5 دقائق</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============ أدوات عامة ============ */
+const $ = s => document.querySelector(s);
+const KEY = 'planner.tasks.v1', THEME_KEY = 'planner.theme';
+let tasks = [], editingId = null, manualDate = false, tab = 'up', ringing = null;
+let beepTimer = null, speakTimer = null, audioCtx = null;
+
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+// تحويل التاريخ لصيغة حقل datetime-local
+const toInput = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const fmtDate = d => d.toLocaleString('ar-EG', {weekday:'long', day:'numeric', month:'long', hour:'numeric', minute:'2-digit'});
+
+function loadTasks(){ try{ tasks = JSON.parse(localStorage.getItem(KEY)) || []; }catch(e){ tasks = []; } }
+function saveTasks(){ try{ localStorage.setItem(KEY, JSON.stringify(tasks)); }catch(e){} }
+
+/* ============ المحلل الذكي للنصوص (العامية المصرية + الفصحى) ============ */
+/* يعيد: {title, date, found}
+   الفكرة: نطابق على نسخة "موحّدة" من النص (أ/إ/آ→ا، ى→ي، ة→ه) بنفس الأطوال،
+   ثم نقص الجزء المطابق من النص الأصلي، فيتبقى عنوان المهمة نظيفاً. */
+function parseTask(input){
+  const now = new Date();
+  let orig = input
+    .replace(/[\u064B-\u0652\u0640]/g, '')                       // حذف التشكيل والتطويل
+    .replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));             // أرقام عربية → لاتينية
+  let norm = orig.replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+  const B = '(?<![\\u0621-\\u064A])', L = '(?![\\u0621-\\u064A])';  // حدود الكلمة العربية
+  const NUM = {واحده:1,واحد:1,اتنين:2,اثنين:2,ثنتين:2,اتنتين:2,تلاته:3,ثلاثه:3,تلات:3,اربعه:4,اربع:4,خمسه:5,خمس:5,
+    سته:6,ست:6,سبعه:7,سبع:7,تمانيه:8,ثمانيه:8,تمان:8,ثمان:8,تسعه:9,تسع:9,عشره:10,عشر:10,
+    احداشر:11,حداشر:11,اتناشر:12,اثناعشر:12};                 // أرقام الساعة بالحروف (الميكروفون يكتبها هكذا أحياناً)
+  const PLUS = {نص:30,ربع:15,تلت:20,ثلث:20};                    // و نص / و ربع / و تلت
+  const fajr = /فجر/.test(norm);                                 // "4:30 فجر" تعني صباحاً دائماً
+
+  // يطابق ثم يمسح الجزء المطابق من النصين
+  const cut = (src, flags='') => {
+    const m = new RegExp(src, flags).exec(norm); if(!m) return null;
+    const blank = ' '.repeat(m[0].length);
+    norm = norm.slice(0,m.index) + blank + norm.slice(m.index+m[0].length);
+    orig = orig.slice(0,m.index) + blank + orig.slice(m.index+m[0].length);
+    return m;
+  };
+
+  let d = new Date(now), hasDate=false, hasTime=false, H=null, M=0, periodGiven=false, wdToday=false, add=null, m;
+
+  // 1) مدد نسبية: بعد ساعتين / بعد 3 ساعات / بعد نص ساعة / بعد يومين ...
+  if((m = cut(B+'بعد\\s*(نص|ربع)\\s*ساعه'+L))) add = {min: m[1]==='نص'?30:15};
+  else if(cut(B+'بعد\\s*ساعتين'+L)) add = {min:120};
+  else if(cut(B+'بعد\\s*دقيقتين'+L)) add = {min:2};
+  else if(cut(B+'بعد\\s*يومين'+L)) add = {day:2};
+  else if((m = cut(B+'بعد\\s*(\\d+)\\s*(ساعات|ساعه|دقايق|دقائق|دقيقه|ايام|يوم)'+L))){
+    const n=+m[1], u=m[2];
+    add = u.startsWith('ساع') ? {min:n*60} : u.startsWith('د') ? {min:n} : {day:n};
+  }
+  else if((m = cut(B+'بعد\\s*(ساعه|دقيقه)'+L))) add = {min: m[1]==='ساعه'?60:1};
+
+  if(add && add.min){ d = new Date(now.getTime()+add.min*60000); hasDate=hasTime=true;
+    cut(B+'(?:النهارده|النهارد|اليوم|بكره|بكرا|غدا)'+L); }
+  else {
+    if(add && add.day){ d.setDate(d.getDate()+add.day); hasDate=true; }
+
+    // 2) كلمات التاريخ: بعد بكرة / بكرة / النهاردة
+    if(cut(B+'بعد\\s*(?:بكره|بكرا|غدا)'+L)){ d.setDate(d.getDate()+2); hasDate=true; }
+    else if(cut(B+'(?:بكره|بكرا|غدا)'+L)){ d.setDate(d.getDate()+1); hasDate=true; }
+    else if(cut(B+'(?:النهارده|النهارد|اليوم)'+L)){ hasDate=true; }
+
+    // 3) يوم + رقم (يوم 25): هذا الشهر أو القادم إن فات
+    if((m = cut(B+'يوم\\s*(\\d{1,2})(?![\\d:])'))){
+      const day=+m[1], t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+      let c = new Date(now.getFullYear(), now.getMonth(), day);
+      if(c < t0) c = new Date(now.getFullYear(), now.getMonth()+1, day);
+      if(day>=1 && day<=31){ d = c; hasDate=true; }
+    }
+
+    // 4) أسماء الأيام (+ الجاي/القادم)
+    const days = {احد:0,اثنين:1,اتنين:1,ثلاثاء:2,تلات:2,اربعاء:3,اربع:3,خميس:4,جمعه:5,سبت:6};
+    if((m = cut('(?<!الساعه\\s*)'+B+'(?:يوم\\s*)?(?:ال)?(احد|اثنين|اتنين|ثلاثاء|تلات|اربعاء|اربع|خميس|جمعه|سبت)'+L+'(?:\\s*(?:ال)?(?:جاي|جايه|قادم))?'))){
+      const nextFlag = /جاي|قادم/.test(m[0]);
+      let diff = (days[m[1]] - now.getDay() + 7) % 7;
+      if(diff===0){ if(nextFlag) diff=7; else wdToday=true; }
+      d = new Date(now); d.setDate(now.getDate()+diff); hasDate=true;
+    }
+
+    // 5) الوقت: "الساعة 10 الصبح" / "3 العصر" / "10 ص" / "الساعة عشرة ونص" / "08:30"
+    const PB = 'بعد\\s*ال(?:ضهر|ظهر)|مساء|صباحا|(?:ال)?صبح|(?:ال)?فجر|فجرا|ظهرا|(?:ال)?(?:ضهر|ظهر)|عصرا|(?:ال)?عصر|مغربا|(?:ال)?مغرب|ب(?:ال)?ليل|ليلا|(?:ال)?ليل|(?:ال)?مسا';
+    const P = '('+PB+'|ص|م)'+L;
+    const W = Object.keys(NUM).sort((x,y)=>y.length-x.length).join('|');
+    const N = '(\\d{1,2}|(?:'+W+')(?![\\u0621-\\u064A]))';
+    const Q = '(?:\\s*(?:و\\s*(نص|ربع|تلت|ثلث)|(الا)\\s*(ربع|تلت|ثلث)))?';
+    // المجموعات: 1 الساعة، 2 الدقائق، 3 ونص/وربع، 4 الا، 5 الا ربع/تلت، 6 الفترة
+    m = cut(B+'الساعه\\s*'+N+'(?::(\\d{2}))?'+Q+'(?:\\s*'+P+')?')
+     || cut('(?<![\\d:\\u0621-\\u064A])'+N+'(?::(\\d{2}))?'+Q+'\\s*'+P)
+     || cut('(?<![\\d:])(\\d{1,2}):(\\d{2})(?!\\d)');
+    let ambig = false;
+    if(m){
+      let h = isNaN(m[1]) ? NUM[m[1]] : +m[1];
+      let mi = m[2] ? +m[2] : 0;
+      if(m[3]) mi = PLUS[m[3]];                    // ونص → 30
+      if(m[4]){ mi = 60-PLUS[m[5]]; h -= 1; }      // الا ربع → 45 من الساعة السابقة
+      const p = m[6];
+      if(p){
+        periodGiven = true;
+        if(/صبا?ح|فجر|^ص$/.test(p)) h = h===12?0:h;                    // صباحاً
+        else if(/ضهر|ظهر/.test(p)) h = h<6?h+12:h;                   // ظهراً (1-5 = بعد الظهر)
+        else h = h<12 ? h+12 : (h===12 && /ليل/.test(p) ? 0 : h);    // عصر/مغرب/ليل/مساء/م
+      } else ambig = !fajr && h>=1 && h<=12;       // ساعة بدون فترة: سنخمّن
+      if(h>=0 && h<=24 && mi<=59){ H=h; M=mi; hasTime=true; }
+    } else if((m = cut(B+'('+PB+')'+L))){          // فترة فقط بدون ساعة
+      const p=m[1]; periodGiven=true; hasTime=true;
+      H = /صبا?ح|فجر/.test(p)?8 : /ضهر|ظهر/.test(p)?13 : /عصر/.test(p)?16 : /مغرب/.test(p)?18 : 21;
+    }
+
+    if(hasTime || hasDate){
+      if(H===null){ if(add&&add.day){H=now.getHours();M=now.getMinutes();} else {H=9;M=0;} }
+      // "الساعة 3" بدون فترة: 1-6 نفترضها مساءً، و7-12 صباحاً (تتحول لمساءً إن فات الوقت اليوم)
+      d.setHours(ambig && H<=6 ? H+12 : H, M, 0, 0);
+      const sameDay = d.toDateString()===now.toDateString();
+      if(ambig && sameDay && d<=now && H>6 && H<12){ const t=new Date(d); t.setHours(H+12); if(t>now) d=t; }
+      if(!hasDate && hasTime && d<=now) d.setDate(d.getDate()+1);       // فات الوقت: غداً
+      if(wdToday && d<=now) d.setDate(d.getDate()+7);                   // نفس اليوم فات: الأسبوع القادم
+    }
+  }
+
+  // 6) تنظيف عنوان المهمة وتحويل الأفعال لصيغة مصدر
+  let t = orig.replace(/(^|\s)(?:يوم|الساعه|الساعة)(?=\s|$)/g,' ').replace(/\s+/g,' ').trim();
+  t = t.replace(/^(?:في|على|ع)\s+|\s+(?:في|على|ع)$/g,'').trim();
+  const V = stem => new RegExp('^(?:انا\\s+)?(?:ها|[هحبا]|أ)?(?:'+stem+')(?=\\s|$)\\s*');  // هـ/حـ/بـ/أ + الفعل
+  const verbs = [
+    [V('روح'),'الذهاب إلى '],  [V('سافر'),'السفر '],   [V('تمرن'),'التمرين '],
+    [V('ذاكر'),'المذاكرة '],   [V('كلم'),'الاتصال بـ'], [V('[اأ]?شتري'),'شراء '],
+    [V('قابل'),'مقابلة '],
+    [/^(?:عندي|عندى)\s+/,''],
+    [/^(?:لازم|محتاج|افتكر|فكرني)\s+(?:ان\s+)?/,'']
+  ];
+  for(const [re,rep] of verbs) if(re.test(t)){ t = t.replace(re,rep).trim(); break; }
+  return {title: t || 'مهمة', date: d, found: hasDate||hasTime};
+}
+
+/* ============ الصوت: توليد نغمة المنبه برمجياً (Web Audio API) ============ */
+function unlockAudio(){
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended') audioCtx.resume();
+  }catch(e){}
+}
+['pointerdown','keydown','touchstart'].forEach(ev => document.addEventListener(ev, unlockAudio, {passive:true}));
+
+function tone(freq, t0, dur){
+  const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type='square'; o.frequency.value=freq;
+  g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(.25,t0+.02); g.gain.linearRampToValueAtTime(0,t0+dur);
+  o.connect(g); g.connect(audioCtx.destination); o.start(t0); o.stop(t0+dur+.05);
+}
+function beepPattern(){            // أربع نغمات متبادلة تتكرر كل 1.5 ثانية
+  if(!audioCtx) return;
+  const t=audioCtx.currentTime;
+  [880,1100,880,1100].forEach((f,i)=>tone(f,t+i*.22,.18));
+}
+function speak(text){              // نطق اسم المهمة بالعربية (TTS)
+  try{
+    if(!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance('تذكير: '+text);
+    u.lang='ar-EG'; u.rate=.95;
+    const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('ar'));
+    if(v) u.voice=v;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+/* ============ تشغيل / إيقاف المنبه ============ */
+function startRing(task){
+  ringing = task;
+  $('#ringTitle').textContent = task.title;
+  $('#ring').classList.add('show');
+  unlockAudio(); beepPattern();
+  beepTimer = setInterval(beepPattern, 1500);
+  setTimeout(()=>speak(task.title), 1000);
+  speakTimer = setInterval(()=>speak(task.title), 12000);
+  if(navigator.vibrate) navigator.vibrate([400,200,400,200,400]);
+  notify(task);
+}
+function stopRing(){
+  clearInterval(beepTimer); clearInterval(speakTimer);
+  try{ speechSynthesis.cancel(); }catch(e){}
+  if(navigator.vibrate) navigator.vibrate(0);
+  $('#ring').classList.remove('show');
+  const t = ringing; ringing = null; return t;
+}
+$('#stopBtn').onclick = () => {
+  const t = stopRing();
+  if(t && !t.test){ t.fired = true; saveTasks(); render(); }
+};
+$('#snoozeBtn').onclick = () => {
+  const t = stopRing();
+  if(t && !t.test){ t.ts = Date.now() + 5*60000; t.fired = false; saveTasks(); render(); }
+};
+$('#testBtn').onclick = () => { if(!ringing) startRing({title:'هذا اختبار لصوت المنبه', test:true}); };
+
+/* ============ إشعارات المتصفح ============ */
+function notify(task){
+  if(!('Notification' in window) || Notification.permission!=='granted') return;
+  const opts = {body:'حان موعد مهمتك الآن', tag:String(task.id||'t'), requireInteraction:true, dir:'rtl', lang:'ar'};
+  try{
+    if(navigator.serviceWorker && navigator.serviceWorker.controller){
+      navigator.serviceWorker.ready.then(r=>r.showNotification('⏰ '+task.title, opts));
+    } else new Notification('⏰ '+task.title, opts);
+  }catch(e){}
+}
+function checkNotifNotice(){
+  const show = 'Notification' in window && Notification.permission==='default';
+  $('#notifNotice').classList.toggle('show', show);
+}
+$('#notifBtn').onclick = () => Notification.requestPermission().then(checkNotifNotice);
+
+/* ============ الإدخال الصوتي (Web Speech API - ar-EG) ============ */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+$('#micBtn').onclick = () => {
+  if(!SR){ alert('المتصفح لا يدعم الإدخال الصوتي. جرّب Chrome أو Safari الحديث.'); return; }
+  if(rec){ rec.stop(); return; }
+  rec = new SR(); rec.lang='ar-EG'; rec.interimResults=true; rec.continuous=false;
+  manualDate=false; $('#txt').value=''; $('#preview').textContent='🎤 أسمعك... تكلم الآن';
+  $('#micBtn').classList.add('rec');
+  rec.onresult = e => {
+    let s=''; for(const r of e.results) s+=r[0].transcript;
+    $('#txt').value = s; onTextChange();
+  };
+  rec.onerror = () => {};
+  rec.onend = () => {                       // عند انتهاء الكلام: نكتب المهم فقط
+    rec=null; $('#micBtn').classList.remove('rec');
+    const spoken = $('#txt').value.trim();
+    if(!spoken){ onTextChange(); return; }
+    const r = parseTask(spoken);
+    $('#txt').value = r.title;             // عنوان المهمة بدون كلمات التاريخ والوقت
+    if(r.found){ $('#dt').value = toInput(r.date); manualDate = true; }
+    onTextChange();
+    if($('#autoAdd').checked) $('#addBtn').click();
+  };
+  try{ rec.start(); }catch(e){ rec=null; $('#micBtn').classList.remove('rec'); }
+};
+
+/* ============ نموذج الإدخال ============ */
+function defaultDate(){ const d=new Date(Date.now()+3600000); d.setMinutes(0,0,0); return d; }
+function onTextChange(){
+  const v = $('#txt').value.trim();
+  if(!v){ $('#preview').textContent='اكتب مهمتك بالعامية أو تكلم، وسأفهم التاريخ والوقت.'; return; }
+  const r = parseTask(v);
+  if(r.found && !manualDate) $('#dt').value = toInput(r.date);
+  const shown = (r.found && !manualDate) ? r.date : new Date($('#dt').value||Date.now());
+  $('#preview').innerHTML = `فهمت: <b>${esc(r.title)}</b> — ${fmtDate(shown)}` + (r.found||manualDate ? '' : ' (لم أجد موعداً في النص، عدّله يدوياً)');
+}
+$('#txt').addEventListener('input', onTextChange);
+$('#txt').addEventListener('keydown', e => { if(e.key==='Enter') $('#addBtn').click(); });
+$('#dt').addEventListener('input', () => { manualDate = true; onTextChange(); });
+
+function resetForm(){
+  editingId=null; manualDate=false; $('#txt').value=''; $('#dt').value=toInput(defaultDate());
+  $('#addBtn').textContent='إضافة المهمة'; $('#cancelEdit').hidden=true; $('#testBtn').hidden=false;
+  onTextChange();
+}
+$('#cancelEdit').onclick = resetForm;
+
+$('#addBtn').onclick = () => {
+  unlockAudio();
+  const raw = $('#txt').value.trim(); if(!raw){ $('#txt').focus(); return; }
+  const r = parseTask(raw);
+  // في وضع التعديل نستخدم النص كما هو كعنوان
+  const title = editingId ? raw : r.title;
+  const ts = new Date($('#dt').value).getTime() || r.date.getTime();
+  if(editingId){
+    const t = tasks.find(x=>x.id===editingId);
+    if(t){ t.title=title; t.ts=ts; t.done=false; t.fired = ts<=Date.now(); }
+  } else {
+    tasks.push({id:Date.now(), title, ts, done:false, fired:false});
+  }
+  saveTasks(); resetForm(); tab='up'; render();
+};
+
+/* ============ عرض القوائم ============ */
+function countdown(ms){
+  if(ms<=0) return 'حان الموعد';
+  const s=Math.floor(ms/1000), d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60), sec=s%60;
+  if(d) return `${d} يوم و ${h} س`;
+  if(h) return `${h} س و ${m} د`;
+  return `${pad(m)}:${pad(sec)}`;
+}
+function render(){
+  const up = tasks.filter(t=>!t.done && !t.fired).sort((a,b)=>a.ts-b.ts);
+  const dn = tasks.filter(t=>t.done || t.fired).sort((a,b)=>b.ts-a.ts);
+  $('#cUp').textContent = up.length ? `(${up.length})` : '';
+  $('#cDone').textContent = dn.length ? `(${dn.length})` : '';
+  $('#tabUp').classList.toggle('on', tab==='up'); $('#tabDone').classList.toggle('on', tab==='done');
+  const arr = tab==='up' ? up : dn;
+  $('#list').innerHTML = arr.length ? arr.map(t => `
+    <li class="task ${t.done?'done':''}" data-id="${t.id}">
+      <div><div class="name">${esc(t.title)}</div><small>${fmtDate(new Date(t.ts))}</small></div>
+      <span class="cd" ${t.done||t.fired?'':`data-ts="${t.ts}"`}>${t.done?'✔ تم':(t.fired?'انتهت':'')}</span>
+      <div class="acts">
+        ${t.done?'':'<button data-act="done">✔ تم الإنجاز</button>'}
+        <button data-act="edit">✎ تعديل</button>
+        <button data-act="del">🗑 حذف</button>
+      </div>
+    </li>`).join('') : `<li class="empty">${tab==='up'?'لا توجد مهام قادمة. أضف أول مهمة من الأعلى.':'لا توجد مهام منتهية بعد.'}</li>`;
+  tick();
+}
+$('#tabUp').onclick = () => { tab='up'; render(); };
+$('#tabDone').onclick = () => { tab='done'; render(); };
+
+// أزرار المهام (تفويض الأحداث)
+$('#list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if(!b) return;
+  const id = +b.closest('.task').dataset.id, t = tasks.find(x=>x.id===id); if(!t) return;
+  const act = b.dataset.act;
+  if(act==='done'){ t.done=true; }
+  else if(act==='del'){ if(!confirm('حذف هذه المهمة؟')) return; tasks = tasks.filter(x=>x.id!==id); }
+  else if(act==='edit'){
+    editingId=id; manualDate=true; $('#txt').value=t.title; $('#dt').value=toInput(new Date(t.ts));
+    $('#addBtn').textContent='حفظ التعديل'; $('#cancelEdit').hidden=false; $('#testBtn').hidden=true;
+    onTextChange(); window.scrollTo({top:0,behavior:'smooth'}); $('#txt').focus(); return;
+  }
+  saveTasks(); render();
+});
+
+/* ============ المؤقت الرئيسي: العداد التنازلي + إطلاق المنبه (كل ثانية) ============ */
+function tick(){
+  const now = Date.now();
+  document.querySelectorAll('.cd[data-ts]').forEach(el => el.textContent = countdown(+el.dataset.ts - now));
+  const next = tasks.filter(t=>!t.done && !t.fired).sort((a,b)=>a.ts-b.ts)[0];
+  $('#nextCard').hidden = !next;
+  if(next){ $('#nextTitle').textContent = next.title; $('#nextCd').textContent = countdown(next.ts-now); }
+  if(!ringing){
+    const due = tasks.find(t=>!t.done && !t.fired && t.ts<=now);
+    if(due) startRing(due);
+  }
+}
+setInterval(tick, 1000);
+document.addEventListener('visibilitychange', tick);
+
+/* ============ الوضع الليلي ============ */
+function applyTheme(t){
+  document.documentElement.dataset.theme = t;
+  $('#themeBtn').textContent = t==='dark' ? '☀️' : '🌙';
+  document.querySelector('meta[name=theme-color]').content = t==='dark' ? '#0d1520' : '#0f8b8d';
+}
+$('#themeBtn').onclick = () => {
+  const t = document.documentElement.dataset.theme==='dark' ? 'light' : 'dark';
+  applyTheme(t); try{ localStorage.setItem(THEME_KEY,t); }catch(e){}
+};
+let saved=null; try{ saved=localStorage.getItem(THEME_KEY); }catch(e){}
+applyTheme(saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+
+/* ============ PWA: manifest مضمّن داخل الملف + سجل الـ Service Worker إن وُجد ============ */
+(function setupPWA(){
+  // الأيقونات ملفات PNG بجانب index.html: icon-32 / icon-180 / icon-192 / icon-512
+  const abs = f => new URL(f, location.href).href;
+  const addLink = (rel, href, sizes) => { const l=document.createElement('link'); l.rel=rel; l.href=href; if(sizes) l.sizes=sizes; document.head.appendChild(l); };
+  addLink('icon', abs('icon-32.png'), '32x32');
+  addLink('apple-touch-icon', abs('icon-180.png'), '180x180');
+  const base = location.href.split('#')[0];
+  const manifest = {name:'مساعد الأهداف والمهام الذكي', short_name:'مهامي', lang:'ar', dir:'rtl',
+    display:'standalone', start_url:base, scope:base, background_color:'#0d1520', theme_color:'#0f8b8d',
+    icons:[{src:abs('icon-192.png'),sizes:'192x192',type:'image/png',purpose:'any maskable'},
+           {src:abs('icon-512.png'),sizes:'512x512',type:'image/png',purpose:'any maskable'}]};
+  addLink('manifest', URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'})));
+  // اختياري: ضع ملف sw.js بجانب index.html لتفعيل التثبيت الكامل والعمل بدون إنترنت
+  if('serviceWorker' in navigator && location.protocol==='https:'){
+    fetch('sw.js',{method:'HEAD'}).then(r=>{ if(r.ok) navigator.serviceWorker.register('sw.js'); }).catch(()=>{});
+  }
+})();
+
+/* ============ البدء ============ */
+loadTasks(); resetForm(); render(); checkNotifNotice();
+try{ $('#autoAdd').checked = localStorage.getItem('planner.autoadd')==='1'; }catch(e){}
+$('#autoAdd').onchange = e => { try{ localStorage.setItem('planner.autoadd', e.target.checked?'1':'0'); }catch(err){} };
+try{ speechSynthesis.getVoices(); }catch(e){}
+</script>
+</body>
+</html>
